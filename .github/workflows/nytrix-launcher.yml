@@ -23,7 +23,12 @@ jobs:
       - name: Check iOS toolchain
         run: bash tools/ci/ios-toolchain.sh
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Build native launcher framework
         run: |
           set -euo pipefail
@@ -38,12 +43,13 @@ jobs:
           set -euo pipefail
           binary=build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit
           test -f "$binary"
-          lipo -verify_arch arm64 "$binary"
+          lipo "$binary" -verify_arch arm64
           nm -gU "$binary" > launcher-symbols.txt
           grep -q '_horizon_launcher_present' launcher-symbols.txt
           python3 -c 'from pathlib import Path; data = Path("build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit").read_bytes(); assert b"https://skins.featherclientmc.com/face/" in data; assert b"9ea43dd5-6d28-4441-a110-9f7b5921d3d4" in data'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: nytrix-ios-launcher
           path: build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit
-          if-no-files-found: error
+          if-no-files-found: warn
