@@ -40,7 +40,7 @@ struct PlayView: View {
         Button { showAccounts = true } label: {
             HStack(spacing: 8) {
                 if let account = accounts.selected {
-                    PlayerHead(url: account.skinURL, size: 22)
+                    PlayerHead(account: account, size: 22)
                     Text(account.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 } else {
                     Image(systemName: "person.crop.circle")

@@ -1,15 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// The face of a Minecraft skin (8×8 at 8,8) with the hat layer (40,8) on top, pixel-sharp.
+/// Minecraft account avatar, loaded from its UUID with the original skin as a fallback.
 struct PlayerHead: View {
-    let url: URL?
+    let account: Account?
     var size: CGFloat = 32
     @State private var face: UIImage?
+    @State private var loadedAccountID: String?
 
     var body: some View {
         Group {
-            if let face {
+            if let face, loadedAccountID == account?.id {
                 Image(uiImage: face).resizable().interpolation(.none)
             } else {
                 Image(systemName: "person.crop.square.fill").resizable().foregroundStyle(.tertiary)
@@ -17,11 +18,42 @@ struct PlayerHead: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.18))
-        .task(id: url) { face = await Self.load(url) }
+        .task(id: account) {
+            face = nil
+            loadedAccountID = account?.id
+            let image = await Self.load(account)
+            guard !Task.isCancelled else { return }
+            face = image
+        }
         .accessibilityHidden(true)
     }
 
-    private static func load(_ url: URL?) async -> UIImage? {
+    private static func load(_ account: Account?) async -> UIImage? {
+        guard let account else { return nil }
+        if let url = faceURL(for: account.id),
+           let image = await fetchImage(url) {
+            return image
+        }
+        return await loadSkinFace(account.skinURL)
+    }
+
+    private static func faceURL(for id: String) -> URL? {
+        let uuid = id.replacingOccurrences(of: "-", with: "").lowercased()
+        guard uuid.count == 32, uuid.utf8.allSatisfy({
+            (48...57).contains($0) || (97...102).contains($0)
+        }) else { return nil }
+        return URL(string: "https://skins.featherclientmc.com/face/\(uuid)")
+    }
+
+    private static func fetchImage(_ url: URL) async -> UIImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            return nil
+        }
+        return UIImage(data: data)
+    }
+
+    private static func loadSkinFace(_ url: URL?) async -> UIImage? {
         guard let url, let (data, _) = try? await URLSession.shared.data(from: url),
               let skin = UIImage(data: data)?.cgImage,
               let base = skin.cropping(to: CGRect(x: 8, y: 8, width: 8, height: 8)) else { return nil }
@@ -51,7 +83,7 @@ struct AccountsView: View {
                     ForEach(accounts.accounts) { account in
                         Button { accounts.selectedID = account.id } label: {
                             HStack(spacing: 12) {
-                                PlayerHead(url: account.skinURL, size: 36)
+                                PlayerHead(account: account, size: 36)
                                 Text(account.name).foregroundStyle(.primary)
                                 Spacer()
                                 if accounts.selected?.id == account.id {
@@ -167,7 +199,7 @@ private struct SignInSheet: View {
     private var done: some View {
         VStack(spacing: 16) {
             if let account = accounts.selected {
-                PlayerHead(url: account.skinURL, size: 72)
+                PlayerHead(account: account, size: 72)
                 Text("Signed in as \(account.name)").font(.title3.bold())
             }
             Button("Done", action: close).launcherPrimaryButton().controlSize(.large)

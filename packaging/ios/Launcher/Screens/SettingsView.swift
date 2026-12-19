@@ -11,7 +11,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { AccountsView() } label: {
                         HStack(spacing: 12) {
-                            PlayerHead(url: accounts.selected?.skinURL, size: 40)
+                            PlayerHead(account: accounts.selected, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(accounts.selected?.name ?? "Sign In").font(.headline)
                                 Text(accounts.selected == nil ? "Microsoft account, to play online"

@@ -85,7 +85,7 @@ final class MicrosoftAccount: ObservableObject {
         (Bundle.main.object(forInfoDictionaryKey: "HorizonMSAClientID") as? String)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 }
-            ?? "331e08f8-172d-43b9-835a-3108c2fcdbf3"
+            ?? "9ea43dd5-6d28-4441-a110-9f7b5921d3d4"
     }
     init(defaults: UserDefaults = .standard, vault: AccountVault = KeychainAccountVault(),
          session: URLSession = .shared, clock: @escaping () -> Date = Date.init,

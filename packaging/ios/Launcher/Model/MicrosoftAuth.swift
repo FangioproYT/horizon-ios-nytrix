@@ -5,7 +5,7 @@ import Foundation
 /// Tokens are never logged or put in error messages.
 struct MicrosoftAuth: Sendable {
     /// Horizon iOS's own Azure app (the one msa.rs uses). Never another launcher's.
-    static let clientID = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb"
+    static let clientID = "9ea43dd5-6d28-4441-a110-9f7b5921d3d4"
     private static let scope = "XboxLive.signin offline_access"
     private static let deviceCodeURL = URL(string: "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")!
     private static let tokenURL = URL(string: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token")!

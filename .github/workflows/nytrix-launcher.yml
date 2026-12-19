@@ -1,0 +1,49 @@
+name: Nytrix iOS launcher
+
+on:
+  push:
+    branches: [nytrix-avatar]
+    paths:
+      - 'packaging/ios/Launcher/**'
+      - 'packaging/ios/project.yml'
+      - '.github/workflows/nytrix-launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check iOS toolchain
+        run: bash tools/ci/ios-toolchain.sh
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+      - name: Build native launcher framework
+        run: |
+          set -euo pipefail
+          (cd packaging/ios && xcodegen generate)
+          xcodebuild -project packaging/ios/HorizonIOS.xcodeproj \
+            -target HorizonLauncherKit -configuration Release -sdk iphoneos -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf CONFIGURATION_BUILD_DIR="$PWD/build-launcher" \
+            build
+      - name: Verify native launcher
+        run: |
+          set -euo pipefail
+          binary=build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit
+          test -f "$binary"
+          lipo -verify_arch arm64 "$binary"
+          nm -gU "$binary" > launcher-symbols.txt
+          grep -q '_horizon_launcher_present' launcher-symbols.txt
+          python3 -c 'from pathlib import Path; data = Path("build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit").read_bytes(); assert b"https://skins.featherclientmc.com/face/" in data; assert b"9ea43dd5-6d28-4441-a110-9f7b5921d3d4" in data'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nytrix-ios-launcher
+          path: build-launcher/HorizonLauncherKit.framework/HorizonLauncherKit
+          if-no-files-found: error
